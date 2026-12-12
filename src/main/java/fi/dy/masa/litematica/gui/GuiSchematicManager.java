@@ -441,10 +441,7 @@ public class GuiSchematicManager extends GuiSchematicBrowserBase implements ISel
 			}
 			else if (this.type == Type.IMPORT_SCHEMATIC)
 			{
-				if (fileType == FileType.LITEMATICA_SCHEMATIC ||
-					fileType == FileType.SPONGE_SCHEMATIC ||
-					fileType == FileType.SCHEMATICA_SCHEMATIC ||
-					fileType == FileType.VANILLA_STRUCTURE)
+				if (fileType.isSchematic())
 				{
 					GuiSchematicSaveImported gui = new GuiSchematicSaveImported(entry.type(), entry.getDirectory(), entry.name());
 					gui.setParent(this.gui);

@@ -97,4 +97,18 @@ public enum FileType implements StringRepresentable
 	{
 		return getString(this);
 	}
+
+    public boolean isSchematic()
+    {
+        return switch (this)
+        {
+            case INVALID -> false;
+            case UNKNOWN -> false;
+            case JSON -> false;
+            case LITEMATICA_SCHEMATIC -> true;
+            case SCHEMATICA_SCHEMATIC -> true;
+            case SPONGE_SCHEMATIC -> true;
+            case VANILLA_STRUCTURE -> true;
+        };
+    }
 }

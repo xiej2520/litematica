@@ -101,8 +101,7 @@ public class GuiSchematicLoad extends GuiSchematicBrowserBase implements ISelect
 		{
 			FileType type = FileType.fromFile(selected.getFullPath());
 
-			if (type == FileType.LITEMATICA_SCHEMATIC || type == FileType.SPONGE_SCHEMATIC ||
-				type == FileType.SCHEMATICA_SCHEMATIC || type == FileType.VANILLA_STRUCTURE)
+			if (type.isSchematic())
 			{
 				x += this.createButton(x, y, -1, ButtonListener.Type.LOAD_SCHEMATIC) + 4;
 				x += this.createButton(x, y, -1, ButtonListener.Type.MATERIAL_LIST) + 4;

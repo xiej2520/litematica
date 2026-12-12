@@ -105,7 +105,7 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
 
         FileType type = FileType.fromName(entry.getName());
         boolean matType = type == FileType.JSON;
-        boolean schemType = type == FileType.LITEMATICA_SCHEMATIC || type == FileType.SPONGE_SCHEMATIC || type == FileType.VANILLA_STRUCTURE || type == FileType.SCHEMATICA_SCHEMATIC;
+        boolean schemType = type.isSchematic();
         Pair<SchematicSchema, SchematicMetadata> metaPair = schemType ? this.getSchematicVersionAndMetadata(entry) : null;
         MaterialListPreview listData = matType ? this.getMaterialListPreview(entry) : null;
         SchematicMetadata meta = null;
@@ -334,7 +334,6 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
         return meta;
     }
 
-    @Nullable
     protected Pair<SchematicSchema, SchematicMetadata> getSchematicVersionAndMetadata(DirectoryEntry entry)
     {
         Path file = entry.getDirectory().resolve(entry.name());
@@ -453,13 +452,8 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
         @Override
         public boolean accept(Path pathName)
         {
-            String name = pathName.getFileName().toString();
-
-            return  name.endsWith(".litematic") ||
-                    name.endsWith(".schem") ||
-                    name.endsWith(".schematic") ||
-                    name.endsWith(".nbt") ||
-                    name.endsWith(MaterialListCustom.JSON_FILE_EXTENSION);
+            FileType type = FileType.fromFile(pathName);
+            return type.isSchematic() || type.equals(FileType.JSON);
         }
     }
 
