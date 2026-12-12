@@ -1,10 +1,7 @@
 package fi.dy.masa.litematica.gui.widgets;
 
 import java.nio.file.Path;
-import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import javax.annotation.Nullable;
 
 import org.apache.commons.codec.digest.DigestUtils;
@@ -107,153 +104,43 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
         boolean matType = type == FileType.JSON;
         Optional<SchematicInfo> info = type.isSchematic() ? this.getSchematicInfo(entry) : Optional.empty();
         MaterialListPreview listData = matType ? this.getMaterialListPreview(entry) : null;
-        SchematicMetadata meta = null;
-        SchematicSchema version = null;
 
-        if (info.isPresent())
-        {
-            meta = info.get().metadata();
-            version = info.get().version();
-        }
-
-        if (meta == null && listData == null)
+        if (info.isEmpty() && listData == null)
         {
             return;
         }
 
-        if (meta != null)
+        x += 3;
+        y += 3;
+        int textColor = 0xC0C0C0C0;
+
+        List<String> lines = new ArrayList<>();
+        if (info.isPresent())
         {
-            x += 3;
-            y += 3;
-            int textColor = 0xC0C0C0C0;
-            int valueColor = 0xFFFFFFFF;
+            lines = buildInfoLines(info.get(), this.parent.getScreenHeight() < 340);
+        }
+        if (listData != null)
+        {
+            lines = buildMaterialListLines(listData);
+        }
 
-            String str = StringUtils.translate("litematica.gui.label.schematic_info.name");
+        for (String str : lines)
+        {
             ctx.drawString(str, x, y, textColor, false);
             y += 12;
+        }
 
-            ctx.drawString(meta.getName(), x + 4, y, valueColor, false);
-            y += 12;
-
-            str = StringUtils.translate("litematica.gui.label.schematic_info.schematic_author", meta.getAuthor());
-            ctx.drawString(str, x, y, textColor, false);
-            y += 12;
-
-            String strDate = DATE_FORMAT.format(new Date(meta.getTimeCreated()));
-            str = StringUtils.translate("litematica.gui.label.schematic_info.time_created", strDate);
-            ctx.drawString(str, x, y, textColor, false);
-            y += 12;
-
-            if (meta.hasBeenModified())
-            {
-                strDate = DATE_FORMAT.format(new Date(meta.getTimeModified()));
-                str = StringUtils.translate("litematica.gui.label.schematic_info.time_modified", strDate);
-                ctx.drawString(str, x, y, textColor, false);
-                y += 12;
-            }
-
-            str = StringUtils.translate("litematica.gui.label.schematic_info.region_count", meta.getRegionCount());
-            ctx.drawString(str, x, y, textColor, false);
-            y += 12;
-
-            if (this.parent.getScreenHeight() >= 340)
-            {
-                str = StringUtils.translate("litematica.gui.label.schematic_info.total_volume", meta.getTotalVolume());
-                ctx.drawString(str, x, y, textColor, false);
-                y += 12;
-
-                if (meta.getTotalBlocks() > 0)
-                {
-                    str = StringUtils.translate("litematica.gui.label.schematic_info.total_blocks", meta.getTotalBlocks());
-                    ctx.drawString(str, x, y, textColor, false);
-                    y += 12;
-                }
-
-                str = StringUtils.translate("litematica.gui.label.schematic_info.enclosing_size");
-                ctx.drawString(str, x, y, textColor, false);
-                y += 12;
-
-                Vec3i areaSize = meta.getEnclosingSize();
-                String tmp = String.format("%d x %d x %d", areaSize.getX(), areaSize.getY(), areaSize.getZ());
-                ctx.drawString(tmp, x + 4, y, valueColor, false);
-                y += 12;
-            }
-            else
-            {
-                if (meta.getTotalBlocks() > 0)
-                {
-                    str = StringUtils.translate("litematica.gui.label.schematic_info.total_blocks_and_volume", meta.getTotalBlocks(), meta.getTotalVolume());
-                    ctx.drawString(str, x, y, textColor, false);
-                    y += 12;
-                }
-                else
-                {
-                    str = StringUtils.translate("litematica.gui.label.schematic_info.total_volume", meta.getTotalVolume());
-                    ctx.drawString(str, x, y, textColor, false);
-                    y += 12;
-                }
-
-                Vec3i areaSize = meta.getEnclosingSize();
-                String tmp = String.format("%d x %d x %d", areaSize.getX(), areaSize.getY(), areaSize.getZ());
-                str = StringUtils.translate("litematica.gui.label.schematic_info.enclosing_size_value", tmp);
-                ctx.drawString(str, x, y, textColor, false);
-                y += 12;
-            }
-
-            if (version != null)
-            {
-                switch (meta.getFileType())
-                {
-                    case LITEMATICA_SCHEMATIC ->
-                    {
-                        str = StringUtils.translate("litematica.gui.label.schematic_info.version", version.litematicVersion());
-                        ctx.drawString(str, x, y, textColor, false);
-                        y += 12;
-                    }
-                    case SPONGE_SCHEMATIC ->
-                    {
-                        str = StringUtils.translate("litematica.gui.label.schematic_info.sponge_version", version.litematicVersion());
-                        ctx.drawString(str, x, y, textColor, false);
-                        y += 12;
-                    }
-                    case VANILLA_STRUCTURE ->
-                    {
-                        str = StringUtils.translate("litematica.gui.label.schematic_info.vanilla_version");
-                        ctx.drawString(str, x, y, textColor, false);
-                        y += 12;
-                    }
-                    // Not supported
-//                    case SCHEMATICA_SCHEMATIC ->  {}
-                }
-
-                Schema schema = Schema.getSchemaByDataVersion(version.minecraftDataVersion());
-
-                if (schema != null)
-                {
-                    if (version.minecraftDataVersion() - LitematicaSchematic.MINECRAFT_DATA_VERSION > 100)
-                    {
-                        str = StringUtils.translate("litematica.gui.label.schematic_info.schema.newer", schema.getString(), version.minecraftDataVersion());
-                    }
-                    else
-                    {
-                        str = StringUtils.translate("litematica.gui.label.schematic_info.schema", schema.getString(), version.minecraftDataVersion());
-                    }
-                    ctx.drawString(str, x, y, textColor, false);
-                    y += 12;
-                }
-            }
-
+        if (info.isPresent())
+        {
             /*
             str = StringUtils.translate("litematica.gui.label.schematic_info.description");
             this.drawString(x, y, textColor, str);
             */
-            //y += 12;
 
             PreviewImage previewImage = info.map(SchematicInfo::image).orElse(null);
 
             if (previewImage != null)
             {
-                //y += 14;
                 y += 12;
 
                 int iconSize = MathUtils.min(previewImage.width(), previewImage.height());
@@ -269,35 +156,99 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
                 ctx.blit(GuiPipeline.TEXTURED, previewImage.id(), x + 4, y, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize);
             }
         }
-        else        // Material List Info Panel
+    }
+
+    private static List<String> buildInfoLines(SchematicInfo info, boolean compact)
+    {
+        SchematicMetadata meta = info.metadata();
+
+        List<String> lines = new ArrayList<>();
+
+        lines.add(StringUtils.translate("litematica.gui.label.schematic_info.name"));
+        lines.add(String.format(" §f%s§r", meta.getName()));
+        lines.add(StringUtils.translate("litematica.gui.label.schematic_info.schematic_author", meta.getAuthor()));
+
+        String strDate = DATE_FORMAT.format(new Date(meta.getTimeCreated()));
+        lines.add(StringUtils.translate("litematica.gui.label.schematic_info.time_created", strDate));
+
+        if (meta.hasBeenModified())
         {
-            x += 3;
-            y += 3;
-            int textColor = 0xC0C0C0C0;
-            int valueColor = 0xFFFFFFFF;
-
-            String str = StringUtils.translate("litematica.gui.label.material_list_info.title_colon");
-            ctx.drawString(str, x, y, textColor, false);
-            y += 12;
-
-            ctx.drawString(FileType.getString(listData.type()), x + 4, y, valueColor, false);
-            y += 12;
-
-            str = StringUtils.translate("litematica.gui.label.material_list_info.name");
-            ctx.drawString(str, x, y, textColor, false);
-            y += 12;
-
-            ctx.drawString(listData.name(), x + 4, y, valueColor, false);
-            y += 12;
-
-            str = StringUtils.translate("litematica.gui.label.material_list_info.item_count");
-            ctx.drawString(str, x, y, textColor, false);
-            y += 12;
-
-            str = String.format("%03d", listData.itemCount());
-            ctx.drawString(str, x + 4, y, valueColor, false);
-            y += 12;
+            strDate = DATE_FORMAT.format(new Date(meta.getTimeModified()));
+            lines.add(StringUtils.translate("litematica.gui.label.schematic_info.time_modified", strDate));
         }
+
+        lines.add(StringUtils.translate("litematica.gui.label.schematic_info.region_count", meta.getRegionCount()));
+
+        if (compact)
+        {
+            if (meta.getTotalBlocks() > 0)
+            {
+                lines.add(StringUtils.translate("litematica.gui.label.schematic_info.total_blocks_and_volume", meta.getTotalBlocks(), meta.getTotalVolume()));
+            }
+            else
+            {
+                lines.add(StringUtils.translate("litematica.gui.label.schematic_info.total_volume", meta.getTotalVolume()));
+            }
+
+            Vec3i areaSize = meta.getEnclosingSize();
+            String tmp = String.format("%d x %d x %d", areaSize.getX(), areaSize.getY(), areaSize.getZ());
+            lines.add(StringUtils.translate("litematica.gui.label.schematic_info.enclosing_size_value", tmp));
+        }
+        else
+        {
+            lines.add(StringUtils.translate("litematica.gui.label.schematic_info.total_volume", meta.getTotalVolume()));
+
+            if (meta.getTotalBlocks() > 0)
+            {
+                lines.add(StringUtils.translate("litematica.gui.label.schematic_info.total_blocks", meta.getTotalBlocks()));
+            }
+
+            lines.add(StringUtils.translate("litematica.gui.label.schematic_info.enclosing_size"));
+
+            Vec3i areaSize = meta.getEnclosingSize();
+            lines.add(String.format(" §f%d x %d x %d§r", areaSize.getX(), areaSize.getY(), areaSize.getZ()));
+        }
+
+        SchematicSchema version = info.version();
+        switch (meta.getFileType())
+        {
+            case LITEMATICA_SCHEMATIC ->
+                lines.add(StringUtils.translate("litematica.gui.label.schematic_info.version", version.litematicVersion()));
+            case SPONGE_SCHEMATIC ->
+                lines.add(StringUtils.translate("litematica.gui.label.schematic_info.sponge_version", version.litematicVersion()));
+            case VANILLA_STRUCTURE ->
+                lines.add(StringUtils.translate("litematica.gui.label.schematic_info.vanilla_version"));
+            // Not supported
+            //case SCHEMATICA_SCHEMATIC ->  {}
+        }
+
+        Schema schema = Schema.getSchemaByDataVersion(version.minecraftDataVersion());
+
+        if (schema != null)
+        {
+            if (version.minecraftDataVersion() - LitematicaSchematic.MINECRAFT_DATA_VERSION > 100)
+            {
+                lines.add(StringUtils.translate("litematica.gui.label.schematic_info.schema.newer", schema.getString(), version.minecraftDataVersion()));
+            }
+            else
+            {
+                lines.add(StringUtils.translate("litematica.gui.label.schematic_info.schema", schema.getString(), version.minecraftDataVersion()));
+            }
+        }
+
+        return lines;
+    }
+
+    private static List<String> buildMaterialListLines(MaterialListPreview listData)
+    {
+        return List.of(
+            StringUtils.translate("litematica.gui.label.material_list_info.title_colon"),
+            String.format(" §f%s§r", FileType.getString(listData.type())),
+            StringUtils.translate("litematica.gui.label.material_list_info.name"),
+            String.format(" §f%s§r", listData.name()),
+            StringUtils.translate("litematica.gui.label.material_list_info.item_count"),
+            String.format(" §f%03d§r", listData.itemCount())
+        );
     }
 
     public void clearSchematicMetadataCache()
