@@ -4,12 +4,15 @@ import java.nio.file.Path;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 import javax.annotation.Nullable;
+
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.tuple.Pair;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.core.Vec3i;
@@ -37,10 +40,7 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
 {
     public static final FileFilter SCHEMATIC_FILTER = new FileFilterSchematics();
 
-    protected final Map<Path, SchematicMetadata> cachedMetadata = new HashMap<>();
-    protected final Map<Path, SchematicSchema> cachedVersion = new HashMap<>();
-    // PreviewImage TextureResources need to be closed when done, since ExternalTextureProvider doesn't manage lifetime.
-    protected final Map<Path, PreviewImage> cachedPreviewImages = new HashMap<>();
+    protected final Map<Path, Optional<SchematicInfo>> cachedInfo = new HashMap<>();
     protected final Map<Path, MaterialListPreview> cachedMatsMetadata = new HashMap<>();
     protected final GuiSchematicBrowserBase parent;
     protected final int infoWidth;
@@ -105,16 +105,15 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
 
         FileType type = FileType.fromName(entry.getName());
         boolean matType = type == FileType.JSON;
-        boolean schemType = type.isSchematic();
-        Pair<SchematicSchema, SchematicMetadata> metaPair = schemType ? this.getSchematicVersionAndMetadata(entry) : null;
+        Optional<SchematicInfo> info = type.isSchematic() ? this.getSchematicInfo(entry) : Optional.empty();
         MaterialListPreview listData = matType ? this.getMaterialListPreview(entry) : null;
         SchematicMetadata meta = null;
         SchematicSchema version = null;
 
-        if (metaPair != null)
+        if (info.isPresent())
         {
-            meta = metaPair.getRight();
-            version = metaPair.getLeft();
+            meta = info.get().metadata();
+            version = info.get().version();
         }
 
         if (meta == null && listData == null)
@@ -250,7 +249,7 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
             */
             //y += 12;
 
-            PreviewImage previewImage = this.cachedPreviewImages.get(entry.getFullPath());
+            PreviewImage previewImage = info.map(SchematicInfo::image).orElse(null);
 
             if (previewImage != null)
             {
@@ -303,69 +302,46 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
 
     public void clearSchematicMetadataCache()
     {
-        this.clearPreviewImages();
-        this.cachedMetadata.clear();
-        this.cachedVersion.clear();
+        for (Optional<SchematicInfo> info : this.cachedInfo.values())
+        {
+            info.map(SchematicInfo::image).ifPresent(PreviewImage::close);
+        }
+
+        this.cachedInfo.clear();
         this.cachedMatsMetadata.clear();
     }
 
-    @Deprecated
-    @Nullable
-    protected SchematicMetadata getSchematicMetadata(DirectoryEntry entry)
+    protected Optional<SchematicInfo> getSchematicInfo(DirectoryEntry entry)
     {
-        Path file = entry.getDirectory().resolve(entry.name());
-        SchematicMetadata meta = this.cachedMetadata.get(file);
-
-        if (meta == null && !this.cachedMetadata.containsKey(file))
+        Path file = entry.getFullPath();
+        Optional<SchematicInfo> info = this.cachedInfo.get(file);
+        if (info != null)
         {
-            if (entry.name().endsWith(LitematicaSchematic.FILE_EXTENSION))
-            {
-                meta = LitematicaSchematic.readMetadataFromFile(entry.getDirectory(), entry.name());
-
-                if (meta != null)
-                {
-                    this.createPreviewImage(file, meta);
-                }
-            }
-
-            this.cachedMetadata.put(file, meta);
+            return info;
         }
 
-        return meta;
-    }
-
-    protected Pair<SchematicSchema, SchematicMetadata> getSchematicVersionAndMetadata(DirectoryEntry entry)
-    {
-        Path file = entry.getDirectory().resolve(entry.name());
-        SchematicMetadata meta = this.cachedMetadata.get(file);
-        SchematicSchema version = this.cachedVersion.get(file);
-
-        if (meta == null && !this.cachedMetadata.containsKey(file))
+        Pair<SchematicSchema, SchematicMetadata> pair = LitematicaSchematic.readMetadataAndVersionFromFile(entry.getDirectory(), entry.name());
+        if (pair != null)
         {
-            Pair<SchematicSchema, SchematicMetadata> pair = LitematicaSchematic.readMetadataAndVersionFromFile(entry.getDirectory(), entry.name());
-
-            if (pair != null)
-            {
-                meta = pair.getRight();
-                version = pair.getLeft();
-
-                if (entry.name().endsWith(LitematicaSchematic.FILE_EXTENSION))
-                {
-                    this.createPreviewImage(file, meta);
-                }
-
-                this.cachedMetadata.put(file, meta);
-                this.cachedVersion.put(file, version);
-            }
+            SchematicMetadata meta = pair.getRight();
+            SchematicSchema version = pair.getLeft();
+            PreviewImage image = FileType.fromName(entry.name()) == FileType.LITEMATICA_SCHEMATIC ? this.createPreviewImage(file, meta) : null;
+            info = Optional.of(new SchematicInfo(meta, version, image));
+        }
+        else
+        {
+            info = Optional.empty();
         }
 
-        return Pair.of(version, meta);
+        this.cachedInfo.put(file, info);
+
+        return info;
     }
 
     @Nullable
     protected MaterialListPreview getMaterialListPreview(DirectoryEntry entry)
     {
-        Path file = entry.getDirectory().resolve(entry.getName());
+        Path file = entry.getFullPath();
         MaterialListPreview meta = this.cachedMatsMetadata.get(file);
 
         if (meta == null && !this.cachedMatsMetadata.containsKey(file))
@@ -382,18 +358,8 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
         return meta;
     }
 
-    private void clearPreviewImages()
-    {
-        for (PreviewImage previewImage : this.cachedPreviewImages.values())
-        {
-            this.mc.getTextureManager().release(previewImage.id());
-            previewImage.image().close();
-        }
-
-        this.cachedPreviewImages.clear();
-    }
-
-    private void createPreviewImage(Path file, SchematicMetadata meta)
+    @Nullable
+    private PreviewImage createPreviewImage(Path file, SchematicMetadata meta)
     {
         int[] previewImageData = meta.getPreviewImagePixelData();
 
@@ -406,25 +372,19 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
                 try (NativeImage image = new NativeImage(size, size, false))
                 {
                     Identifier rl = Identifier.fromNamespaceAndPath(Reference.MOD_ID, DigestUtils.sha1Hex(file.toAbsolutePath().toString()));
-//                    DynamicTexture tex = new DynamicTexture(rl::toString, image);
-//                    this.mc.getTextureManager().register(rl, tex);
 
                     for (int y = 0, i = 0; y < size; ++y)
                     {
                         for (int x = 0; x < size; ++x)
                         {
                             int val = previewImageData[i++];
-                            // Swap the color channels from ARGB to ABGR
-                            //val = (val & 0xFF00FF00) | (val & 0xFF0000) >> 16 | (val & 0xFF) << 16;
                             image.setPixel(x, y, val);
                         }
                     }
 
-//                    tex.upload();
-
                     TextureResources tex = TextureResources.from2dImage(rl::toString, image);
-                    this.cachedPreviewImages.put(file, new PreviewImage(rl, tex, image.getWidth(), image.getHeight()));
                     this.mc.getTextureManager().registerProvider(rl, new ExternalTextureProvider(tex));
+                    return new PreviewImage(rl, tex, image.getWidth(), image.getHeight());
                 }
                 catch (Exception e)
                 {
@@ -432,6 +392,7 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
                 }
             }
         }
+        return null;
     }
 
     @Override
@@ -457,8 +418,18 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
         }
     }
 
-    protected record PreviewImage(Identifier id, TextureResources image, int width, int height)
+    public record SchematicInfo(SchematicMetadata metadata, SchematicSchema version, @Nullable PreviewImage image)
     {
+    }
 
+    // PreviewImage TextureResources need to be closed when done, since ExternalTextureProvider doesn't manage lifetime.
+    protected record PreviewImage(Identifier id, TextureResources image, int width, int height) implements AutoCloseable
+    {
+        @Override
+        public void close()
+        {
+            Minecraft.getInstance().getTextureManager().release(this.id);
+            this.image.close();
+        }
     }
 }
