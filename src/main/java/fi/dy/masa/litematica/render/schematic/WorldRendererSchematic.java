@@ -832,6 +832,7 @@ public class WorldRendererSchematic implements IWorldSchematicRenderer
         this.chunkRenderBatchDrawSimple.drainOverlayQueue(this, this.mc.gameRenderer.mainRenderTarget());
     }
 
+    @Deprecated
     @Override
     public void renderBlockOverlays_Legacy(Camera camera, ProfilerFiller profiler)
     {
@@ -1114,8 +1115,7 @@ public class WorldRendererSchematic implements IWorldSchematicRenderer
 //                ChunkPos chunkPos = new ChunkPos(pos.getX() >> 4, pos.getZ() >> 4);
                 ChunkSchematic chunk = this.world.getChunkSource().getChunkIfExists(chunkPos.x(), chunkPos.z());
 
-                if (chunk == null || chunk.isEmpty() ||
-                    !DataManager.getSchematicPlacementManager().checkIfChunkShouldRender(chunkPos.x(), chunkPos.z()))
+                if (chunk == null || !DataManager.getSchematicPlacementManager().checkIfChunkShouldRender(chunkPos.x(), chunkPos.z()))
                 {
                     continue;
                 }

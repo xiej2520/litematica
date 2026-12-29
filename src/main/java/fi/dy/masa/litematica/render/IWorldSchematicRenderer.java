@@ -125,6 +125,8 @@ public interface IWorldSchematicRenderer
 	void renderBlockEntities(Camera camera, Frustum frustum, PoseStack matrices, LevelRenderState renderStates, SubmitNodeCollector queue, ProfilerFiller profiler);
 
 	void renderBlockOverlays(Camera camera, ProfilerFiller profiler);
+
+	@Deprecated
 	void renderBlockOverlays_Legacy(Camera camera, ProfilerFiller profiler);
 
 	void scheduleChunkRenders(int chunkX, int chunkZ, boolean immediate);

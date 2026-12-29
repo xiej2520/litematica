@@ -229,6 +229,9 @@ public class ChunkSchematic extends LevelChunk
         return this.timeCreated;
     }
 
+    /**
+     * @return true if the chunk never had a non-air block placed in it. Ignores entities.
+     */
     @Override
     public boolean isEmpty()
     {
